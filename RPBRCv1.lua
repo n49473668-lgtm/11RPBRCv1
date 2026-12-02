@@ -53,7 +53,7 @@ local cfg = {
         killaura = false, killRange = 18, killAPS = 8,
         bedNuker = false, bedRange = 24,
         sprint = false, noSlow = false, highJump = false, noFall = false,
-        hitboxes = false, keepSprint = false,
+        hitboxes = false, keepSprint = false, projectile = false,
     },
     misc = {
         fly = false, flySpeed = 55, speed = 16, jump = 50, antiafk = false,
@@ -491,7 +491,8 @@ toggle(blatant, "No Slow", cfg.combat.noSlow, function(v) cfg.combat.noSlow = v 
 toggle(blatant, "Hitboxes", cfg.combat.hitboxes, function(v) cfg.combat.hitboxes = v end)
 locked(blatant, "Anti Fall"); locked(blatant, "Fast Break")
 locked(blatant, "Infinite Fly"); locked(blatant, "Long Jump")
-locked(blatant, "Projectile Aimbot"); locked(blatant, "Projectile Aura")
+toggle(blatant, "Projectile Aimbot", cfg.combat.projectile, function(v) cfg.combat.projectile = v end)
+locked(blatant, "Projectile Aura")
 
 local render = addTab("Render")
 section(render, "render")
@@ -792,6 +793,15 @@ local function aimAt(p)
     Camera.CFrame = Camera.CFrame:Lerp(goal, math.clamp(cfg.aim.smooth, 0.02, 1))
 end
 
+RunService:BindToRenderStep("RPBRCv1_Aim", Enum.RenderPriority.Camera.Value + 1, function()
+    if main.Visible or not cfg.aim.enabled then return end
+    local held = UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+    if cfg.aim.always or held then
+        local p = bestTarget()
+        if p then pcall(aimAt, p) end
+    end
+end)
+
 local lastClick = 0
 local function trigger()
     local p = bestTarget()
@@ -836,19 +846,42 @@ local function startFly()
     end)
 end
 
+local function toolScore(tool)
+    local n = tool.Name:lower()
+    local score = tonumber(tool:GetAttribute("Damage")) or 0
+    if n:find("sword") then score = score + 50
+    elseif n:find("axe") then score = score + 40
+    elseif n:find("pickaxe") then score = score + 30
+    elseif n:find("bow") then score = score + 10 end
+    if n:find("wood") then score = score + 1 end
+    if n:find("stone") then score = score + 2 end
+    if n:find("iron") then score = score + 3 end
+    if n:find("diamond") then score = score + 4 end
+    if n:find("emerald") then score = score + 5 end
+    return score
+end
 local function bestTool()
     local char = LocalPlayer.Character
     local hum = char and char:FindFirstChildOfClass("Humanoid")
     if not char or not hum then return nil end
-    local equipped = char:FindFirstChildOfClass("Tool")
-    if equipped then return equipped end
+    local best, bestScore = nil, -math.huge
+    for _, t in ipairs(char:GetChildren()) do
+        if t:IsA("Tool") then
+            local score = toolScore(t)
+            if score > bestScore then best, bestScore = t, score end
+        end
+    end
     local pack = LocalPlayer:FindFirstChildOfClass("Backpack")
     if pack then
         for _, t in ipairs(pack:GetChildren()) do
-            if t:IsA("Tool") then pcall(function() hum:EquipTool(t) end); return t end
+            if t:IsA("Tool") then
+                local score = toolScore(t)
+                if score > bestScore then best, bestScore = t, score end
+            end
         end
     end
-    return nil
+    if best and best.Parent ~= char then pcall(function() hum:EquipTool(best) end) end
+    return best
 end
 
 local function nearPlayer(range, teamCheck)
@@ -1078,6 +1111,29 @@ task.spawn(function()
     end
 end)
 
+-- projectile aimbot (local projectile steering)
+task.spawn(function()
+    while genv.RPBRC_LOADED do
+        task.wait(0.08)
+        if cfg.combat.projectile then
+            local target = nearPlayer(300, cfg.visuals.team)
+            if target then
+                for _, part in ipairs(workspace:GetDescendants()) do
+                    if part:IsA("BasePart") and not part:IsDescendantOf(LocalPlayer.Character) then
+                        local n = part.Name:lower()
+                        if n:find("projectile") or n:find("fireball") or n:find("arrow") or n:find("snowball") then
+                            pcall(function()
+                                part.CFrame = CFrame.lookAt(part.Position, target.head.Position)
+                                part.AssemblyLinearVelocity = (target.head.Position - part.Position).Unit * 180
+                            end)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
 -- auto clicker
 task.spawn(function()
     while genv.RPBRC_LOADED do
@@ -1256,13 +1312,6 @@ connection = RunService.RenderStepped:Connect(function()
         fovCircle.Radius = cfg.aim.fov
         fovCircle.Color = ACCENT
     end
-    if cfg.aim.enabled then
-        local held = UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
-        if cfg.aim.always or held then
-            local p = bestTarget()
-            if p then pcall(aimAt, p) end
-        end
-    end
     if cfg.combat.trigger then pcall(trigger) end
 end)
 
@@ -1278,6 +1327,7 @@ local function unload()
     cfg.misc.fly = false; cfg.combat.killaura = false; cfg.combat.bedNuker = false
     cfg.misc.autoTool = false; cfg.misc.infJump = false; cfg.misc.antiKB = false
     cfg.misc.autoclicker = false; cfg.combat.autoclicker = false; cfg.combat.trigger = false
+    pcall(function() RunService:UnbindFromRenderStep("RPBRCv1_Aim") end)
     if connection then connection:Disconnect() end
     if keyConn then keyConn:Disconnect() end
     stopFly()
