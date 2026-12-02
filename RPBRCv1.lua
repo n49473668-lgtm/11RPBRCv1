@@ -41,7 +41,7 @@ local cfg = {
     visuals = {
         esp = true, box = true, name = true, health = true, distance = true,
         tracer = false, team = true, maxDist = 1200, chams = false,
-        bed = true, hud = true, fov = true, fps = false, shaders = false,
+        bed = true, hud = true, fov = false, fps = false, shaders = false,
     },
     aim = {
         enabled = true, fov = 130, smooth = 0.28, team = true,
@@ -128,12 +128,12 @@ local titlebar = make("Frame", {
     BorderSizePixel = 0,
 }, main)
 local logo = make("TextLabel", {
-    Size = UDim2.fromOffset(70, 42), Position = UDim2.fromOffset(14, 0),
+    Size = UDim2.fromOffset(120, 42), Position = UDim2.fromOffset(14, 0),
     BackgroundTransparency = 1, Text = "RPBRCv1", TextColor3 = TEXT,
     Font = Enum.Font.GothamBold, TextSize = 18, TextXAlignment = Enum.TextXAlignment.Left,
 }, titlebar)
 local subtitle = make("TextLabel", {
-    Size = UDim2.fromOffset(190, 42), Position = UDim2.fromOffset(82, 0),
+    Size = UDim2.fromOffset(220, 42), Position = UDim2.fromOffset(132, 0),
     BackgroundTransparency = 1, Text = "RPBRCv1 · universal", TextColor3 = MUTED,
     Font = Enum.Font.Gotham, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
 }, titlebar)
@@ -710,16 +710,17 @@ local function drawBeds()
             for _, o in pairs(d) do show(o, false) end
         else
             local screen, on = Camera:WorldToViewportPoint(part.Position)
-            if on and screen.Z > 0 then
-                local dist = (Camera.CFrame.Position - part.Position).Magnitude
-                local h = math.clamp(2600 / math.max(dist, 1), 12, 80)
+            local dist = (Camera.CFrame.Position - part.Position).Magnitude
+            if on and screen.Z > 0 and dist < 260 then
+                local h = math.clamp(2200 / math.max(dist, 1), 10, 48)
                 d.box.Visible = true; d.box.Color = part.Color
                 d.box.Thickness = 1
-                d.box.Size = Vector2.new(h, h * 0.6)
-                d.box.Position = Vector2.new(screen.X - h / 2, screen.Y - h * 0.3)
-                d.text.Visible = true; d.text.Text = "BED"
-                d.text.Color = part.Color; d.text.Size = 10
-                d.text.Position = Vector2.new(screen.X, d.box.Position.Y - 14)
+                d.box.Size = Vector2.new(h, h * 0.55)
+                d.box.Position = Vector2.new(screen.X - h / 2, screen.Y - h * 0.27)
+                d.text.Visible = dist < 150
+                d.text.Text = "BED"
+                d.text.Color = part.Color; d.text.Size = 9
+                d.text.Position = Vector2.new(screen.X, d.box.Position.Y - 12)
             else
                 show(d.box, false); show(d.text, false)
             end
@@ -727,10 +728,21 @@ local function drawBeds()
     end
 end
 
+local function isCharacterPart(part)
+    local model = part:FindFirstAncestorOfClass("Model")
+    while model do
+        if Players:GetPlayerFromCharacter(model) or model:FindFirstChildOfClass("Humanoid") then return true end
+        model = model:FindFirstAncestorOfClass("Model")
+    end
+    return false
+end
+
 local function refreshBeds()
     local seen = {}
     for _, d in ipairs(workspace:GetDescendants()) do
-        if d:IsA("BasePart") and d.Name:lower():find("bed") then
+        local n = d.Name:lower()
+        if d:IsA("BasePart") and not isCharacterPart(d) and not d:FindFirstAncestorOfClass("Tool")
+           and (n == "bed" or n == "bedblock" or n:match("^bed%d+$") or n:find("bed_")) then
             seen[d] = true
             if not bedCache[d] then
                 local box = drawing("Square"); local text = drawing("Text")
