@@ -45,7 +45,7 @@ local cfg = {
     },
     aim = {
         enabled = true, fov = 130, smooth = 0.28, team = true,
-        selectedOnly = false, always = false,
+        selectedOnly = false, always = true,
         button = Enum.UserInputType.MouseButton2,
     },
     combat = {
@@ -113,8 +113,8 @@ end)
 
 local main = make("Frame", {
     Name = "Main",
-    Size = UDim2.fromOffset(600, 420),
-    Position = UDim2.new(0.5, -300, 0.5, -210),
+    Size = UDim2.fromOffset(1000, 650),
+    Position = UDim2.new(0.5, -500, 0.5, -325),
     BackgroundColor3 = BG,
     BorderSizePixel = 0,
     ClipsDescendants = true,
@@ -134,7 +134,7 @@ local logo = make("TextLabel", {
 }, titlebar)
 local subtitle = make("TextLabel", {
     Size = UDim2.fromOffset(190, 42), Position = UDim2.fromOffset(82, 0),
-    BackgroundTransparency = 1, Text = "RPBRCv1 · loadstring", TextColor3 = MUTED,
+    BackgroundTransparency = 1, Text = "RPBRCv1 · universal", TextColor3 = MUTED,
     Font = Enum.Font.Gotham, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
 }, titlebar)
 local close = make("TextButton", {
@@ -145,7 +145,7 @@ local close = make("TextButton", {
 corner(close, 5)
 
 local tabbar = make("Frame", {
-    Size = UDim2.new(0, 132, 1, -42), Position = UDim2.fromOffset(0, 42),
+    Size = UDim2.new(0, 150, 1, -42), Position = UDim2.fromOffset(0, 42),
     BackgroundColor3 = Color3.fromRGB(11, 11, 13), BorderSizePixel = 0,
 }, main)
 local tablist = make("UIListLayout", {
@@ -155,7 +155,7 @@ make("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingLeft = UDim.new(0, 10),
 
 local pages = {}
 local pageHolder = make("Frame", {
-    Size = UDim2.new(1, -132, 1, -42), Position = UDim2.fromOffset(132, 42),
+    Size = UDim2.new(1, -150, 1, -42), Position = UDim2.fromOffset(150, 42),
     BackgroundTransparency = 1, ClipsDescendants = true,
 }, main)
 local activeTab = nil
@@ -245,6 +245,21 @@ local function toggle(page, text, default, callback)
     btn.MouseButton1Click:Connect(function() set(not state, true) end)
     set(default, false)
     return row, function() return state end
+end
+
+local function locked(page, text, reason)
+    local row = make("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1 }, page)
+    make("TextLabel", {
+        Size = UDim2.new(1, -70, 1, 0), BackgroundTransparency = 1,
+        Text = text, TextColor3 = Color3.fromRGB(105, 105, 115), Font = Enum.Font.Gotham,
+        TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left,
+    }, row)
+    make("TextLabel", {
+        Size = UDim2.fromOffset(64, 18), Position = UDim2.new(1, -64, 0.5, -9),
+        BackgroundColor3 = Color3.fromRGB(24, 24, 28), Text = reason or "SERVER",
+        TextColor3 = MUTED, Font = Enum.Font.GothamBold, TextSize = 8,
+    }, row)
+    return row
 end
 
 local function slider(page, text, min, max, default, callback)
@@ -462,6 +477,66 @@ make("TextLabel", {
     TextWrapped = true, TextColor3 = MUTED, Font = Enum.Font.Gotham, TextSize = 10,
     TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
 }, settings)
+
+
+local blatant = addTab("Blatant")
+section(blatant, "blatant")
+toggle(blatant, "Fly", cfg.misc.fly, function(v) cfg.misc.fly = v end)
+toggle(blatant, "High Jump", cfg.combat.highJump, function(v) cfg.combat.highJump = v end)
+toggle(blatant, "Infinite Jump", cfg.misc.infJump, function(v) cfg.misc.infJump = v end)
+toggle(blatant, "Keep Sprint", cfg.combat.keepSprint, function(v) cfg.combat.keepSprint = v end)
+toggle(blatant, "Killaura", cfg.combat.killaura, function(v) cfg.combat.killaura = v end)
+toggle(blatant, "No Fall", cfg.combat.noFall, function(v) cfg.combat.noFall = v end)
+toggle(blatant, "No Slow", cfg.combat.noSlow, function(v) cfg.combat.noSlow = v end)
+toggle(blatant, "Hitboxes", cfg.combat.hitboxes, function(v) cfg.combat.hitboxes = v end)
+locked(blatant, "Anti Fall"); locked(blatant, "Fast Break")
+locked(blatant, "Infinite Fly"); locked(blatant, "Long Jump")
+locked(blatant, "Projectile Aimbot"); locked(blatant, "Projectile Aura")
+
+local render = addTab("Render")
+section(render, "render")
+toggle(render, "Bed ESP", cfg.visuals.bed, function(v) cfg.visuals.bed = v end)
+toggle(render, "Chams", cfg.visuals.chams, function(v) cfg.visuals.chams = v end)
+toggle(render, "ESP", cfg.visuals.esp, function(v) cfg.visuals.esp = v end)
+toggle(render, "FPS Booster", cfg.visuals.fps, function(v) cfg.visuals.fps = v end)
+toggle(render, "Shaders", cfg.visuals.shaders, function(v) cfg.visuals.shaders = v end)
+locked(render, "Bed Plates"); locked(render, "Crop ESP")
+locked(render, "Item ESP"); locked(render, "Kit Display")
+locked(render, "Kit ESP"); locked(render, "Skin Changer")
+
+local utility = addTab("Utility")
+section(utility, "utility")
+locked(utility, "Cheat Detector", "LOCAL")
+locked(utility, "Device Spoofer", "LOCAL")
+toggle(utility, "Nuker (client)", cfg.misc.nuker, function(v) cfg.misc.nuker = v end)
+locked(utility, "Anti Suffocate"); locked(utility, "Auto Match Dodge")
+locked(utility, "Auto Pearl"); locked(utility, "Auto Shoot")
+locked(utility, "Auto Void Drop"); locked(utility, "Fake Lag")
+locked(utility, "Infinite Krystal"); locked(utility, "Kit Extender")
+locked(utility, "Nick Hider"); locked(utility, "PickUp Range")
+
+local world = addTab("World")
+section(world, "world")
+toggle(world, "Anti-AFK", cfg.misc.antiafk, function(v) cfg.misc.antiafk = v end)
+toggle(world, "Auto Tool", cfg.misc.autoTool, function(v) cfg.misc.autoTool = v end)
+toggle(world, "Freecam", cfg.misc.freecam, function(v) cfg.misc.freecam = v end)
+locked(world, "Bed Protector"); locked(world, "Block In")
+locked(world, "Chest Steal"); locked(world, "Fast Place")
+locked(world, "Kit Spy"); locked(world, "Phase Mine")
+
+local inventory = addTab("Inventory")
+section(inventory, "inventory")
+toggle(inventory, "Armor Switch", cfg.misc.armorSwitch, function(v) cfg.misc.armorSwitch = v end)
+toggle(inventory, "Auto Consume", cfg.misc.autoConsume, function(v) cfg.misc.autoConsume = v end)
+locked(inventory, "Auto Buy"); locked(inventory, "Auto Chest Split")
+locked(inventory, "Auto Fish"); locked(inventory, "Auto Hotbar")
+locked(inventory, "Auto Steal"); locked(inventory, "Fast Consume")
+
+local kits = addTab("Kits")
+section(kits, "bedwars kits")
+for _, name in ipairs({"AutoAbaddon", "AutoAdetunde", "AutoAgni", "AutoArachna", "AutoBeekeeper", "AutoBountyHunter", "AutoBuilder", "AutoCaitlyn", "AutoCard", "AutoCobalt", "AutoCogsworth", "AutoConqueror", "AutoCrocowolf", "AutoCyber"}) do
+    locked(kits, name)
+end
 
 close.MouseButton1Click:Connect(function() main.Visible = false end)
 selectTab("Combat")
@@ -1164,7 +1239,7 @@ connection = RunService.RenderStepped:Connect(function()
         elseif targetHud then targetHud.Visible = false end
     elseif targetHud then targetHud.Visible = false end
     if fovCircle then
-        fovCircle.Visible = cfg.visuals.fov
+        fovCircle.Visible = cfg.visuals.fov and not main.Visible
         fovCircle.Position = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
         fovCircle.Radius = cfg.aim.fov
         fovCircle.Color = ACCENT
