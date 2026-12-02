@@ -41,7 +41,7 @@ local cfg = {
     visuals = {
         esp = true, box = true, name = true, health = true, distance = true,
         tracer = false, team = true, maxDist = 1200, chams = false,
-        bed = true, hud = true, fov = true,
+        bed = true, hud = true, fov = true, fps = false, shaders = false,
     },
     aim = {
         enabled = true, fov = 130, smooth = 0.28, team = true,
@@ -52,10 +52,14 @@ local cfg = {
         trigger = false, triggerFov = 26, autoclicker = false, cps = 12,
         killaura = false, killRange = 18, killAPS = 8,
         bedNuker = false, bedRange = 24,
+        sprint = false, noSlow = false, highJump = false, noFall = false,
+        hitboxes = false, keepSprint = false,
     },
     misc = {
         fly = false, flySpeed = 55, speed = 16, jump = 50, antiafk = false,
         autoTool = false, infJump = false, fullbright = false, antiKB = false,
+        freecam = false, nuker = false, nukeRadius = 18,
+        armorSwitch = false, autoConsume = false,
     },
     selected = nil,
 }
@@ -316,6 +320,13 @@ section(combat, "killaura")
 toggle(combat, "Killaura", cfg.combat.killaura, function(v) cfg.combat.killaura = v end)
 slider(combat, "Kill Range", 5, 40, cfg.combat.killRange, function(v) cfg.combat.killRange = v end)
 slider(combat, "Attacks / sec", 1, 20, cfg.combat.killAPS, function(v) cfg.combat.killAPS = v end)
+section(combat, "movement")
+toggle(combat, "Sprint", cfg.combat.sprint, function(v) cfg.combat.sprint = v end)
+toggle(combat, "No Slow", cfg.combat.noSlow, function(v) cfg.combat.noSlow = v end)
+toggle(combat, "High Jump", cfg.combat.highJump, function(v) cfg.combat.highJump = v end)
+toggle(combat, "No Fall", cfg.combat.noFall, function(v) cfg.combat.noFall = v end)
+toggle(combat, "Hitboxes", cfg.combat.hitboxes, function(v) cfg.combat.hitboxes = v end)
+toggle(combat, "Keep Sprint", cfg.combat.keepSprint, function(v) cfg.combat.keepSprint = v end)
 
 local visuals = addTab("Visuals")
 section(visuals, "players")
@@ -332,6 +343,9 @@ section(visuals, "world")
 toggle(visuals, "Bed ESP", cfg.visuals.bed, function(v) cfg.visuals.bed = v end)
 toggle(visuals, "Target HUD", cfg.visuals.hud, function(v) cfg.visuals.hud = v end)
 toggle(visuals, "FOV Circle", cfg.visuals.fov, function(v) cfg.visuals.fov = v end)
+section(visuals, "performance")
+toggle(visuals, "FPS Booster", cfg.visuals.fps, function(v) cfg.visuals.fps = v end)
+toggle(visuals, "Shaders", cfg.visuals.shaders, function(v) cfg.visuals.shaders = v end)
 
 local playersPage = addTab("Players")
 section(playersPage, "in server")
@@ -400,6 +414,11 @@ toggle(misc, "Infinite Jump", cfg.misc.infJump, function(v) cfg.misc.infJump = v
 toggle(misc, "Anti Knockback", cfg.misc.antiKB, function(v) cfg.misc.antiKB = v end)
 toggle(misc, "Fullbright", cfg.misc.fullbright, function(v) cfg.misc.fullbright = v end)
 toggle(misc, "Anti AFK", cfg.misc.antiafk, function(v) cfg.misc.antiafk = v end)
+toggle(misc, "Freecam", cfg.misc.freecam, function(v) cfg.misc.freecam = v end)
+toggle(misc, "Nuker (client)", cfg.misc.nuker, function(v) cfg.misc.nuker = v end)
+slider(misc, "Nuke Radius", 6, 50, cfg.misc.nukeRadius, function(v) cfg.misc.nukeRadius = v end)
+toggle(misc, "Armor Switch", cfg.misc.armorSwitch, function(v) cfg.misc.armorSwitch = v end)
+toggle(misc, "Auto Consume", cfg.misc.autoConsume, function(v) cfg.misc.autoConsume = v end)
 local hwid = make("TextLabel", {
     Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1,
     Text = "HWID: read-only in most executors", TextColor3 = MUTED,
@@ -794,6 +813,184 @@ LocalPlayer.CharacterAdded:Connect(function()
     applyMovement()
 end)
 
+
+-- extra client features
+local hitboxSizes = {}
+local function restoreHitboxes()
+    for part, size in pairs(hitboxSizes) do
+        pcall(function() part.Size = size end)
+    end
+    table.clear(hitboxSizes)
+end
+local function applyHitboxes()
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer then
+            local c = plr.Character
+            if c then
+                for _, part in ipairs(c:GetDescendants()) do
+                    if part:IsA("BasePart") and not hitboxSizes[part] then
+                        hitboxSizes[part] = part.Size
+                        pcall(function() part.Size = part.Size * 1.5 end)
+                    end
+                end
+            end
+        end
+    end
+end
+
+local oldQuality, oldShadows
+local shaderEffect
+local function applyFPS(on)
+    pcall(function()
+        if on and not oldQuality then
+            oldQuality = settings().Rendering.QualityLevel
+            oldShadows = Lighting.GlobalShadows
+            settings().Rendering.QualityLevel = 1
+            Lighting.GlobalShadows = false
+        elseif not on and oldQuality then
+            settings().Rendering.QualityLevel = oldQuality
+            Lighting.GlobalShadows = oldShadows
+            oldQuality, oldShadows = nil, nil
+        end
+    end)
+end
+local function applyShaders(on)
+    if on and not shaderEffect then
+        shaderEffect = Instance.new("ColorCorrectionEffect")
+        shaderEffect.Name = "RPBRCv1_Shaders"
+        shaderEffect.Saturation = 0.25
+        shaderEffect.Contrast = 0.12
+        shaderEffect.Brightness = 0.02
+        shaderEffect.Parent = Lighting
+    elseif not on and shaderEffect then
+        pcall(function() shaderEffect:Destroy() end)
+        shaderEffect = nil
+    end
+end
+
+local freecamConnection
+local freecamOldType, freecamOldSubject
+local function stopFreecam()
+    if freecamConnection then freecamConnection:Disconnect(); freecamConnection = nil end
+    if freecamOldType then pcall(function() Camera.CameraType = freecamOldType end) end
+    if freecamOldSubject then pcall(function() Camera.CameraSubject = freecamOldSubject end) end
+    freecamOldType, freecamOldSubject = nil, nil
+end
+local function startFreecam()
+    if freecamConnection then return end
+    freecamOldType, freecamOldSubject = Camera.CameraType, Camera.CameraSubject
+    Camera.CameraType = Enum.CameraType.Scriptable
+    freecamConnection = RunService.RenderStepped:Connect(function(dt)
+        local dir = Vector3.zero
+        if UIS:IsKeyDown(Enum.KeyCode.W) then dir = dir + Camera.CFrame.LookVector end
+        if UIS:IsKeyDown(Enum.KeyCode.S) then dir = dir - Camera.CFrame.LookVector end
+        if UIS:IsKeyDown(Enum.KeyCode.A) then dir = dir - Camera.CFrame.RightVector end
+        if UIS:IsKeyDown(Enum.KeyCode.D) then dir = dir + Camera.CFrame.RightVector end
+        if UIS:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0, 1, 0) end
+        if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then dir = dir - Vector3.new(0, 1, 0) end
+        if dir.Magnitude > 0 then
+            Camera.CFrame = Camera.CFrame + dir.Unit * 55 * math.min(dt, 0.1)
+        end
+    end)
+end
+
+-- movement / nofall / keep sprint
+RunService.Heartbeat:Connect(function()
+    local c = LocalPlayer.Character
+    local h = c and c:FindFirstChildOfClass("Humanoid")
+    local root = c and c:FindFirstChild("HumanoidRootPart")
+    if not h then return end
+    if cfg.combat.highJump then
+        h.UseJumpPower = true
+        h.JumpPower = 100
+    elseif not cfg.combat.highJump and h.JumpPower > 60 then
+        h.JumpPower = cfg.misc.jump
+    end
+    if cfg.misc.fly then return end
+    if cfg.combat.noSlow then
+        h.WalkSpeed = 32
+    elseif cfg.combat.sprint and h.MoveDirection.Magnitude > 0.1 then
+        h.WalkSpeed = math.max(cfg.misc.speed, 24)
+    else
+        h.WalkSpeed = cfg.misc.speed
+    end
+    if cfg.combat.noFall and root and h:GetState() == Enum.HumanoidStateType.Freefall and root.Velocity.Y < -5 then
+        root.Velocity = Vector3.new(root.Velocity.X, 0, root.Velocity.Z)
+    end
+end)
+
+task.spawn(function()
+    while genv.RPBRC_LOADED do
+        task.wait(1)
+        if cfg.combat.hitboxes then pcall(applyHitboxes) else pcall(restoreHitboxes) end
+    end
+end)
+
+UIS.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.UserInputType == Enum.UserInputType.MouseButton1 and cfg.combat.keepSprint then
+        local c = LocalPlayer.Character
+        local h = c and c:FindFirstChildOfClass("Humanoid")
+        if h then
+            h.WalkSpeed = 32
+            task.delay(0.5, function()
+                if h and h.Parent and not cfg.misc.fly then h.WalkSpeed = cfg.misc.speed end
+            end)
+        end
+    end
+end)
+
+-- nuker (client-side destroy only)
+task.spawn(function()
+    while genv.RPBRC_LOADED do
+        task.wait(0.4)
+        if cfg.misc.nuker then
+            local c = LocalPlayer.Character
+            local root = c and c:FindFirstChild("HumanoidRootPart")
+            if root then
+                for _, part in ipairs(workspace:GetDescendants()) do
+                    if part:IsA("BasePart") and not part:IsDescendantOf(c) then
+                        if (part.Position - root.Position).Magnitude <= cfg.misc.nukeRadius then
+                            pcall(function() part:Destroy() end)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- armor switch / auto consume
+task.spawn(function()
+    while genv.RPBRC_LOADED do
+        task.wait(1)
+        local c = LocalPlayer.Character
+        local h = c and c:FindFirstChildOfClass("Humanoid")
+        local pack = LocalPlayer:FindFirstChildOfClass("Backpack")
+        if h and pack then
+            if cfg.misc.armorSwitch then
+                for _, t in ipairs(pack:GetChildren()) do
+                    if t:IsA("Tool") and t.Name:lower():find("armor") or t.Name:lower():find("helmet") or t.Name:lower():find("chestplate") or t.Name:lower():find("boots") then
+                        pcall(function() h:EquipTool(t) end)
+                        break
+                    end
+                end
+            end
+            if cfg.misc.autoConsume and h.Health < h.MaxHealth * 0.55 then
+                for _, t in ipairs(pack:GetChildren()) do
+                    if t:IsA("Tool") then
+                        local n = t.Name:lower()
+                        if n:find("food") or n:find("potion") or n:find("pearl") or n:find("apple") then
+                            pcall(function() h:EquipTool(t); t:Activate() end)
+                            break
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
 -- auto clicker
 task.spawn(function()
     while genv.RPBRC_LOADED do
@@ -931,6 +1128,10 @@ connection = RunService.RenderStepped:Connect(function()
     if cfg.misc.fly and not flyConn then pcall(startFly)
     elseif not cfg.misc.fly and flyConn then stopFly() end
     pcall(applyFullbright, cfg.misc.fullbright)
+    pcall(applyFPS, cfg.visuals.fps)
+    pcall(applyShaders, cfg.visuals.shaders)
+    if cfg.misc.freecam and not freecamConnection then pcall(startFreecam)
+    elseif not cfg.misc.freecam and freecamConnection then stopFreecam() end
     pcall(refreshBedsLoop)
     if cfg.visuals.esp then
         for _, p in ipairs(Players:GetPlayers()) do
@@ -994,6 +1195,10 @@ local function unload()
     if keyConn then keyConn:Disconnect() end
     stopFly()
     pcall(applyFullbright, false)
+    pcall(applyFPS, false)
+    pcall(applyShaders, false)
+    stopFreecam()
+    pcall(restoreHitboxes)
     for _, d in pairs(espCache) do for _, o in pairs(d) do pcall(function() o:Remove() end) end end
     for _, d in pairs(bedCache) do for _, o in pairs(d) do pcall(function() o:Remove() end) end end
     for _, d in pairs(fallbackCache) do pcall(function() d.hl:Destroy(); d.bb:Destroy() end) end
