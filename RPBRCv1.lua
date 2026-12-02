@@ -154,6 +154,7 @@ local tablist = make("UIListLayout", {
 make("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, tabbar)
 
 local pages = {}
+local activeContainer = nil
 local pageHolder = make("Frame", {
     Size = UDim2.new(1, -150, 1, -42), Position = UDim2.fromOffset(150, 42),
     BackgroundTransparency = 1, ClipsDescendants = true,
@@ -195,23 +196,36 @@ local function addTab(name)
         PaddingRight = UDim.new(0, 14), PaddingBottom = UDim.new(0, 12),
     }, page)
     pages[name] = page
+    activeContainer = page
     btn.MouseButton1Click:Connect(function() selectTab(name) end)
     return page
 end
 
 local function section(page, text)
-    local row = make("Frame", {
-        Size = UDim2.new(1, 0, 0, 24), BackgroundTransparency = 1,
+    local header = make("TextButton", {
+        Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = Color3.fromRGB(17, 17, 21),
+        Text = "  ▾  " .. string.upper(text), TextColor3 = ACCENT, Font = Enum.Font.GothamBold,
+        TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, AutoButtonColor = false,
     }, page)
-    make("TextLabel", {
-        Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1,
-        Text = string.upper(text), TextColor3 = MUTED, Font = Enum.Font.GothamBold,
-        TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
-    }, row)
-    return row
+    corner(header, 5)
+    local content = make("Frame", {
+        Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1,
+        AutomaticSize = Enum.AutomaticSize.Y, ClipsDescendants = true,
+    }, page)
+    local layout = make("UIListLayout", {
+        Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder,
+    }, content)
+    make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, content)
+    header.MouseButton1Click:Connect(function()
+        content.Visible = not content.Visible
+        header.Text = (content.Visible and "  ▾  " or "  ▸  ") .. string.upper(text)
+    end)
+    activeContainer = content
+    return content
 end
 
 local function toggle(page, text, default, callback)
+    page = activeContainer or page
     local row = make("Frame", {
         Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1,
     }, page)
@@ -248,6 +262,7 @@ local function toggle(page, text, default, callback)
 end
 
 local function locked(page, text, reason)
+    page = activeContainer or page
     local row = make("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1 }, page)
     make("TextLabel", {
         Size = UDim2.new(1, -70, 1, 0), BackgroundTransparency = 1,
@@ -263,6 +278,7 @@ local function locked(page, text, reason)
 end
 
 local function slider(page, text, min, max, default, callback)
+    page = activeContainer or page
     local row = make("Frame", { Size = UDim2.new(1, 0, 0, 44), BackgroundTransparency = 1 }, page)
     local label = make("TextLabel", {
         Size = UDim2.new(1, -50, 0, 18), BackgroundTransparency = 1,
@@ -307,6 +323,7 @@ local function slider(page, text, min, max, default, callback)
 end
 
 local function button(page, text, callback)
+    page = activeContainer or page
     local btn = make("TextButton", {
         Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = Color3.fromRGB(22, 22, 27),
         Text = text, TextColor3 = TEXT, Font = Enum.Font.GothamMedium, TextSize = 12,
@@ -477,6 +494,22 @@ make("TextLabel", {
     TextWrapped = true, TextColor3 = MUTED, Font = Enum.Font.Gotham, TextSize = 10,
     TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
 }, settings)
+local sanityLabel = make("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 76), BackgroundTransparency = 1, Text = "",
+    TextWrapped = true, TextColor3 = MUTED, Font = Enum.Font.Gotham, TextSize = 10,
+    TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+}, settings)
+button(settings, "Run sanity check", function()
+    local out = {}
+    table.insert(out, "Drawing: " .. (DrawingLib and "yes" or "NO (Billboard fallback)") )
+    table.insert(out, "mouse1click: " .. (mouse1click and "yes" or "fallback"))
+    table.insert(out, "gethui: " .. (gethui and "yes" or "CoreGui"))
+    table.insert(out, "writefile: " .. (type(writefile) == "function" and "yes" or "no"))
+    table.insert(out, "players: " .. tostring(#Players:GetPlayers()))
+    table.insert(out, "camera: " .. (Camera and "yes" or "NO"))
+    table.insert(out, "features: " .. tostring(#Players:GetPlayers()) .. " players, client loops active")
+    sanityLabel.Text = table.concat(out, "  ·  ")
+end)
 
 
 local blatant = addTab("Blatant")
